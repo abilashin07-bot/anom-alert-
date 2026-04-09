@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IoT Anomaly Detection — Full Platform</title>
+  <meta name="description" content="Real-time IoT Infrastructure Anomaly Detection platform with streaming simulation, ML-based detection, Spark architecture, and Docker orchestration." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* ===================== DESIGN TOKENS ===================== */
+    :root {
+      --bg:       #05070a;
+      --bg2:      #0b0f18;
+      --card:     rgba(16, 22, 38, 0.75);
+      --border:   rgba(255,255,255,0.09);
+      --blue:     #00d2ff;
+      --purple:   #9d50bb;
+      --green:    #10b981;
+      --amber:    #f59e0b;
+      --red:      #ff4b2b;
+      --cyan:     #22d3ee;
+      --txt1:     #f0f2f5;
+      --txt2:     #94a3b8;
+      --txt3:     #475569;
+      --nav-w:    240px;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--txt1);
+      overflow-x: hidden;
+      min-height: 100vh;
+      background-image:
+        radial-gradient(circle at 15% 15%, rgba(0,210,255,.06) 0%, transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(157,80,187,.06) 0%, transparent 45%);
+    }
+
+    /* ===================== LAYOUT ===================== */
+    #app { display: flex; min-height: 100vh; }
+
+    /* ---- SIDEBAR ---- */
+    .sidebar {
+      width: var(--nav-w);
+      min-height: 100vh;
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      left: 0; top: 0; bottom: 0;
+      z-index: 100;
+      transition: transform .3s ease;
+    }
+    .sidebar-logo {
+      padding: 1.5rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo h2 {
+      font-size: .9rem;
+      font-weight: 700;
+      letter-spacing: .04em;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .sidebar-logo p { font-size: .7rem; color: var(--txt3); margin-top: 2px; }
+    .nav-section { padding: .75rem 1rem .25rem; font-size: .65rem; text-transform: uppercase; letter-spacing: .08em; color: var(--txt3); }
+    .nav-item {
+      display: flex; align-items: center; gap: .75rem;
+      padding: .65rem 1.25rem;
+      cursor: pointer;
+      font-size: .875rem;
+      color: var(--txt2);
+      border-left: 3px solid transparent;
+      transition: all .2s;
+      user-select: none;
+    }
+    .nav-item:hover { color: var(--txt1); background: rgba(255,255,255,.04); }
+    .nav-item.active { color: var(--blue); border-left-color: var(--blue); background: rgba(0,210,255,.06); }
+    .nav-item .icon { font-size: 1rem; width: 18px; text-align: center; }
+    .sidebar-footer {
+      margin-top: auto;
+      padding: 1rem 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: .7rem;
+      color: var(--txt3);
+    }
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: .7rem; padding: 3px 8px; border-radius: 99px;
+      background: rgba(16,185,129,.15); color: var(--green); border: 1px solid rgba(16,185,129,.3);
+    }
+    .live-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--green);
+      animation: blink 1.4s ease infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ---- MAIN CONTENT ---- */
+    .main { margin-left: var(--nav-w); flex: 1; padding: 2rem; min-height: 100vh; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ===================== COMMON COMPONENTS ===================== */
+    .page-title {
+      font-size: 1.4rem; font-weight: 700; letter-spacing: -.02em;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: .25rem;
+    }
+    .page-sub { font-size: .8rem; color: var(--txt2); margin-bottom: 2rem; }
+
+    .card {
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      transition: border-color .3s;
+    }
+    .card:hover { border-color: rgba(255,255,255,.16); }
+    .card-title {
+      font-size: .75rem; text-transform: uppercase; letter-spacing: .06em;
+      color: var(--txt2); margin-bottom: 1.25rem;
+      display: flex; align-items: center; gap: .5rem;
+    }
+
+    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.5rem; }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.25rem; }
+    .mb2 { margin-bottom: 1.5rem; }
+    .mt2 { margin-top: 1.5rem; }
+
+    /* ==================== METRIC CARDS ==================== */
+    .metric-card {
+      background: var(--card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 1.4rem;
+      transition: all .3s;
+      position: relative; overflow: hidden;
+    }
+    .metric-card::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,.02), transparent);
+      pointer-events: none;
+    }
+    .metric-card:hover { transform: translateY(-3px); border-color: rgba(255,255,255,.2); }
+    .metric-card.anomaly {
+      border-color: var(--red);
+      box-shadow: 0 0 24px rgba(255,75,43,.2);
+      animation: anom-pulse 1.5s ease infinite alternate;
+    }
+    @keyframes anom-pulse { from{box-shadow:0 0 12px rgba(255,75,43,.15)} to{box-shadow:0 0 30px rgba(255,75,43,.35)} }
+    .metric-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: .5rem; }
+    .metric-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--txt2); }
+    .metric-icon { font-size: 1.1rem; }
+    .metric-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.1rem; font-weight: 700; line-height: 1.1;
+      transition: color .3s;
+    }
+    .metric-unit { font-size: .75rem; color: var(--txt3); margin-top: .35rem; display: flex; align-items: center; gap: 4px; }
+    .metric-bar {
+      height: 3px; border-radius: 99px; background: rgba(255,255,255,.06);
+      margin-top: .75rem; overflow: hidden;
+    }
+    .metric-bar-fill { height: 100%; border-radius: 99px; transition: width .6s ease; }
+
+    /* ==================== ANOMALY ALERT ==================== */
+    .alert-banner {
+      background: rgba(255,75,43,.1);
+      border: 1px solid var(--red);
+      border-radius: .75rem;
+      padding: 1rem 1.5rem;
+      display: flex; align-items: center; gap: 1rem;
+      color: #ff8e7a; margin-bottom: 2rem;
+      animation: slideDown .4s ease;
+    }
+    @keyframes slideDown {
+      from { transform: translateY(-16px); opacity: 0; }
+      to   { transform: translateY(0);    opacity: 1; }
+    }
+    .alert-icon { font-size: 1.5rem; flex-shrink: 0; }
+    .alert-title { font-weight: 700; font-size: .95rem; }
+    .alert-body  { font-size: .8rem; opacity: .85; margin-top: 2px; }
+
+    /* ==================== CHARTS ==================== */
+    .chart-wrap {
+      background: var(--card); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 1rem;
+      padding: 1.5rem 1.5rem 1rem; margin-bottom: 1.5rem;
+    }
+    .chart-wrap canvas { max-height: 280px; }
+
+    /* ==================== LOG TABLE ==================== */
+    .log-wrap {
+      background: var(--card); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 1rem; overflow: hidden;
+    }
+    .log-header {
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .log-body { max-height: 260px; overflow-y: auto; }
+    .log-body::-webkit-scrollbar { width: 4px; }
+    .log-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 4px; }
+    .log-row {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .75rem;
+      padding: .6rem 1.5rem;
+      border-bottom: 1px solid rgba(255,255,255,.04);
+      display: grid;
+      grid-template-columns: 90px 130px 110px 100px 1fr;
+      gap: .75rem;
+      align-items: center;
+      transition: background .2s;
+    }
+    .log-row:hover { background: rgba(255,255,255,.03); }
+    .log-row:last-child { border-bottom: none; }
+    .log-row.anomaly-row { background: rgba(255,75,43,.05); }
+    .badge {
+      display: inline-block; padding: 2px 8px; border-radius: 99px;
+      font-size: .65rem; font-weight: 600; text-transform: uppercase;
+    }
+    .badge-normal  { background: rgba(0,210,255,.12); color: var(--blue); }
+    .badge-anomaly { background: rgba(255,75,43,.2);  color: var(--red); }
+
+    /* ==================== SIMULATOR PAGE ==================== */
+    .sim-controls { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.5rem; }
+    .btn {
+      display: inline-flex; align-items: center; gap: .5rem;
+      padding: .65rem 1.4rem; border-radius: .6rem;
+      font-size: .875rem; font-weight: 600; cursor: pointer;
+      border: none; transition: all .2s; user-select: none;
+    }
+    .btn-primary { background: linear-gradient(135deg, var(--blue), var(--purple)); color: #fff; }
+    .btn-primary:hover { opacity: .85; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(0,210,255,.25); }
+    .btn-danger  { background: rgba(255,75,43,.2); color: var(--red); border: 1px solid var(--red); }
+    .btn-danger:hover  { background: rgba(255,75,43,.35); }
+    .btn-ghost   { background: rgba(255,255,255,.06); color: var(--txt1); border: 1px solid var(--border); }
+    .btn-ghost:hover   { background: rgba(255,255,255,.1); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; transform: none !important; }
+
+    .anomaly-btns { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+    .anomaly-btn {
+      padding: .5rem 1rem; border-radius: .5rem; cursor: pointer;
+      font-size: .8rem; font-weight: 500; border: 1px solid;
+      transition: all .2s; background: transparent;
+    }
+    .anomaly-btn:hover { transform: scale(1.04); }
+    .abtn-pressure { color: var(--red);    border-color: var(--red);    }
+    .abtn-pressure:hover { background: rgba(255,75,43,.15); }
+    .abtn-temp    { color: var(--amber);  border-color: var(--amber);  }
+    .abtn-temp:hover    { background: rgba(245,158,11,.15); }
+    .abtn-ph      { color: var(--purple); border-color: var(--purple); }
+    .abtn-ph:hover      { background: rgba(157,80,187,.15); }
+    .abtn-flow    { color: var(--cyan);   border-color: var(--cyan);   }
+    .abtn-flow:hover    { background: rgba(34,211,238,.15); }
+
+    .slider-row { display: flex; align-items: center; gap: 1rem; margin-bottom: .75rem; }
+    .slider-label { font-size: .8rem; color: var(--txt2); width: 130px; flex-shrink: 0; }
+    input[type=range] {
+      flex: 1; accent-color: var(--blue); cursor: pointer;
+      height: 4px; border-radius: 4px;
+    }
+    .slider-val { font-family: 'JetBrains Mono', monospace; font-size: .8rem; color: var(--txt1); width: 50px; text-align: right; }
+
+    .stat-mini {
+      background: rgba(255,255,255,.04);
+      border: 1px solid var(--border);
+      border-radius: .75rem;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stat-mini-val { font-family: 'JetBrains Mono', monospace; font-size: 1.5rem; font-weight: 700; }
+    .stat-mini-label { font-size: .7rem; color: var(--txt2); margin-top: .25rem; text-transform: uppercase; letter-spacing: .05em; }
+
+    /* ==================== DETECTION ENGINE PAGE ==================== */
+    .model-stat-row { display: flex; justify-content: space-between; align-items: center; padding: .6rem 0; border-bottom: 1px solid var(--border); }
+    .model-stat-row:last-child { border-bottom: none; }
+    .model-stat-key { font-size: .8rem; color: var(--txt2); }
+    .model-stat-val { font-family: 'JetBrains Mono', monospace; font-size: .85rem; color: var(--txt1); font-weight: 600; }
+
+    .feature-row { display: flex; align-items: center; gap .75rem; margin-bottom: .75rem; }
+    .feature-name { font-size: .8rem; color: var(--txt2); width: 120px; }
+    .feature-bar-outer { flex: 1; height: 8px; background: rgba(255,255,255,.06); border-radius: 99px; overflow: hidden; }
+    .feature-bar-inner { height: 100%; border-radius: 99px; transition: width .8s ease; }
+    .feature-score { font-family: 'JetBrains Mono', monospace; font-size: .75rem; width: 50px; text-align: right; color: var(--txt1); }
+
+    .code-block {
+      background: #0d1117; border: 1px solid var(--border);
+      border-radius: .75rem; padding: 1.25rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .77rem; color: #e2e8f0;
+      overflow-x: auto; line-height: 1.7;
+    }
+    .code-block .kw   { color: #c792ea; }
+    .code-block .fn   { color: #82aaff; }
+    .code-block .str  { color: #c3e88d; }
+    .code-block .num  { color: #f78c6c; }
+    .code-block .cmt  { color: #546e7a; font-style: italic; }
+    .code-block .cls  { color: #ffcb6b; }
+
+    /* ==================== ARCHITECTURE PAGE ==================== */
+    .arch-diagram {
+      display: flex; align-items: center; justify-content: center;
+      flex-wrap: wrap; gap: 0; padding: 2rem;
+    }
+    .arch-node {
+      display: flex; flex-direction: column; align-items: center;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 1rem; padding: 1.25rem 1.5rem;
+      min-width: 130px; text-align: center; position: relative;
+      transition: all .2s; cursor: default;
+    }
+    .arch-node:hover {
+      border-color: var(--blue);
+      box-shadow: 0 0 20px rgba(0,210,255,.15);
+      transform: scale(1.04);
+    }
+    .arch-node .arch-icon  { font-size: 2rem; margin-bottom: .5rem; }
+    .arch-node .arch-label { font-size: .78rem; font-weight: 600; color: var(--txt1); }
+    .arch-node .arch-sub   { font-size: .65rem; color: var(--txt3); margin-top: 2px; }
+    .arch-arrow {
+      font-size: 1.25rem; color: var(--txt3); padding: 0 .5rem;
+      display: flex; align-items: center;
+    }
+    .arch-arrow.down { transform: rotate(90deg); }
+
+    .docker-yaml {
+      background: #0d1117; border: 1px solid #1e293b;
+      border-radius: .75rem; padding: 1.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: .75rem; line-height: 1.8; color: #cbd5e1;
+      overflow-x: auto;
+    }
+    .docker-yaml .dk { color: var(--blue); }
+    .docker-yaml .dv { color: var(--green); }
+    .docker-yaml .dc { color: var(--txt3); font-style: italic; }
+
+    /* ==================== SETTINGS PAGE ==================== */
+    .setting-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: .9rem 0; border-bottom: 1px solid var(--border);
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-info { }
+    .setting-title { font-size: .9rem; font-weight: 500; }
+    .setting-desc  { font-size: .75rem; color: var(--txt2); margin-top: 2px; }
+    .toggle {
+      position: relative; width: 44px; height: 24px; cursor: pointer; flex-shrink: 0;
+    }
+    .toggle input { display: none; }
+    .toggle-track {
+      position: absolute; inset: 0; border-radius: 99px;
+      background: rgba(255,255,255,.1); transition: background .2s;
+    }
+    .toggle input:checked + .toggle-track { background: var(--blue); }
+    .toggle-thumb {
+      position: absolute; top: 3px; left: 3px;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #fff; transition: left .2s;
+      pointer-events: none;
+    }
+    .toggle input:checked ~ .toggle-thumb { left: 23px; }
+
+    .theme-pills { display: flex; gap: .5rem; }
+    .theme-pill {
+      width: 24px; height: 24px; border-radius: 50%; cursor: pointer;
+      border: 2px solid transparent; transition: border-color .2s;
+    }
+    .theme-pill.selected { border-color: #fff; }
+
+    /* ==================== STATUS BAR ==================== */
+    .status-bar {
+      position: fixed; bottom: 0; left: var(--nav-w); right: 0;
+      background: rgba(5,7,10,.9); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--border);
+      padding: .4rem 2rem;
+      display: flex; align-items: center; gap: 1.5rem;
+      font-family: 'JetBrains Mono', monospace; font-size: .7rem; color: var(--txt3);
+      z-index: 50;
+    }
+    .status-item { display: flex; align-items: center; gap: .4rem; }
+    .status-dot { width: 5px; height: 5px; border-radius: 50%; }
+    .s-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+    .s-red   { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+    .s-amber { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+    .s-gray  { background: var(--txt3); }
+
+    /* ==================== RESPONSIVE ==================== */
+    @media (max-width: 900px) {
+      .grid4 { grid-template-columns: repeat(2, 1fr); }
+      .grid3 { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+      .sidebar { transform: translateX(-100%); }
+      .main    { margin-left: 0; }
+      .grid4, .grid3, .grid2 { grid-template-columns: 1fr; }
+    }
+
+    /* scrollbar global */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 4px; }
+  </style>
+</head>
+
+<body>
+<div id="app">
+
+  <!-- ================== SIDEBAR ================== -->
+  <nav class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <h2>⚡ IoT PLATFORM</h2>
+      <p>Critical Infrastructure Shield</p>
+    </div>
+
+    <div class="nav-section">Monitoring</div>
+    <div class="nav-item active" data-page="dashboard" onclick="navigate('dashboard',this)">
+      <span class="icon">📊</span> Live Dashboard
+    </div>
+    <div class="nav-item" data-page="simulator" onclick="navigate('simulator',this)">
+      <span class="icon">🔬</span> IoT Simulator
+    </div>
+
+    <div class="nav-section">Analytics</div>
+    <div class="nav-item" data-page="detector" onclick="navigate('detector',this)">
+      <span class="icon">🧠</span> Detection Engine
+    </div>
+    <div class="nav-item" data-page="history" onclick="navigate('history',this)">
+      <span class="icon">📋</span> Event History
+    </div>
+
+    <div class="nav-section">Infrastructure</div>
+    <div class="nav-item" data-page="architecture" onclick="navigate('architecture',this)">
+      <span class="icon">🏗️</span> Architecture
+    </div>
+    <div class="nav-item" data-page="docker" onclick="navigate('docker',this)">
+      <span class="icon">🐳</span> Docker / Kafka
+    </div>
+    <div class="nav-item" data-page="settings" onclick="navigate('settings',this)">
+      <span class="icon">⚙️</span> Settings
+    </div>
+
+    <div class="sidebar-footer">
+      <div id="live-badge" class="live-badge">
+        <div class="live-dot"></div>
+        <span id="live-badge-txt">OFFLINE</span>
+      </div>
+      <div style="margin-top:.6rem; color:var(--txt3); font-size:.65rem;">STATION_001 · Standalone</div>
+    </div>
+  </nav>
+
+  <!-- ================== MAIN ================== -->
+  <main class="main" style="padding-bottom: 3rem;">
+
+    <!-- =============== PAGE: DASHBOARD =============== -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-title">Live Infrastructure Monitor</div>
+      <div class="page-sub" id="dash-sub">Station: STATION_001 | Mode: Standalone Simulation | Awaiting stream…</div>
+
+      <!-- Anomaly Alert - hidden by default -->
+      <div class="alert-banner" id="anomaly-alert" style="display:none">
+        <div class="alert-icon">⚠️</div>
+        <div>
+          <div class="alert-title">CRITICAL ANOMALY DETECTED</div>
+          <div class="alert-body" id="alert-body-txt">Unusual sensor patterns identified. Safety protocols suggested.</div>
+        </div>
+      </div>
+
+      <!-- Metric Cards -->
+      <div class="grid4 mb2">
+        <div class="metric-card" id="mc-pressure">
+          <div class="metric-header">
+            <div class="metric-label">Pressure</div>
+            <div class="metric-icon" style="color:var(--blue)">🔵</div>
+          </div>
+          <div class="metric-value" id="mv-pressure" style="color:var(--blue)">—</div>
+          <div class="metric-unit">⏱ PSI · Real-time</div>
+          <div class="metric-bar"><div class="metric-bar-fill" id="mb-pressure" style="width:50%;background:var(--blue)"></div></div>
+        </div>
+        <div class="metric-card" id="mc-flow">
+          <div class="metric-header">
+            <div class="metric-label">Flow Rate</div>
+            <div class="metric-icon" style="color:var(--purple)">💧</div>
+          </div>
+          <div class="metric-value" id="mv-flow" style="color:var(--purple)">—</div>
+          <div class="metric-unit">⏱ L/min · Real-time</div>
+          <div class="metric-bar"><div class="metric-bar-fill" id="mb-flow" style="width:50%;background:var(--purple)"></div></div>
+        </div>
+        <div class="metric-card" id="mc-temp">
+          <div class="metric-header">
+            <div class="metric-label">Temperature</div>
+            <div class="metric-icon" style="color:var(--amber)">🌡️</div>
+          </div>
+          <div class="metric-value" id="mv-temp" style="color:var(--amber)">—</div>
+          <div class="metric-unit">⏱ °C · Real-time</div>
+          <div class="metric-bar"><div class="metric-bar-fill" id="mb-temp" style="width:50%;background:var(--amber)"></div></div>
+        </div>
+        <div class="metric-card" id="mc-ph">
+          <div class="metric-header">
+            <div class="metric-label">pH Level</div>
+            <div class="metric-icon" style="color:var(--green)">⚗️</div>
+          </div>
+          <div class="metric-value" id="mv-ph" style="color:var(--green)">—</div>
+          <div class="metric-unit">⏱ pH · Real-time</div>
+          <div class="metric-bar"><div class="metric-bar-fill" id="mb-ph" style="width:50%;background:var(--green)"></div></div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="chart-wrap mb2">
+        <div class="card-title">📈 REAL-TIME SENSOR TELEMETRY (last 40 readings)</div>
+        <canvas id="mainChart"></canvas>
+      </div>
+
+      <!-- Log -->
+      <div class="log-wrap">
+        <div class="log-header">
+          <div class="card-title" style="margin:0">🖥️ SYSTEM EVENT LOG</div>
+          <span id="total-readings" class="badge badge-normal">0 events</span>
+        </div>
+        <div class="log-body" id="log-table">
+          <div class="log-row" style="color:var(--txt3)">
+            <span colspan="5">⏳ No events yet — start the simulation…</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- =============== PAGE: SIMULATOR =============== -->
+    <div class="page" id="page-simulator">
+      <div class="page-title">IoT Station Simulator</div>
+      <div class="page-sub">Mirrors iot_simulator.py — generates streaming sensor readings with configurable anomaly injection</div>
+
+      <div class="sim-controls">
+        <button class="btn btn-primary" id="btn-start" onclick="startSim()">▶ Start Simulation</button>
+        <button class="btn btn-danger"  id="btn-stop"  onclick="stopSim()" disabled>⏹ Stop</button>
+        <button class="btn btn-ghost"            onclick="resetSim()">↺ Reset</button>
+      </div>
+
+      <div class="grid2 mb2">
+        <div class="card">
+          <div class="card-title">⚙️ SIMULATION PARAMETERS</div>
+          <div class="slider-row">
+            <div class="slider-label">Interval (ms)</div>
+            <input type="range" id="sl-interval" min="200" max="3000" value="1000"
+              oninput="document.getElementById('sv-interval').textContent=this.value+'ms'" />
+            <div class="slider-val" id="sv-interval">1000ms</div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-label">Anomaly Rate %</div>
+            <input type="range" id="sl-anomrate" min="0" max="50" value="5"
+              oninput="document.getElementById('sv-anomrate').textContent=this.value+'%'" />
+            <div class="slider-val" id="sv-anomrate">5%</div>
+          </div>
+          <div class="slider-row">
+            <div class="slider-label">Noise Level</div>
+            <input type="range" id="sl-noise" min="1" max="10" value="3"
+              oninput="document.getElementById('sv-noise').textContent=this.value" />
+            <div class="slider-val" id="sv-noise">3</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">💥 MANUAL ANOMALY INJECTION</div>
+          <p style="font-size:.8rem;color:var(--txt2);margin-bottom:.75rem">Click to inject a single-reading anomaly event into the stream.</p>
+          <div class="anomaly-btns">
+            <button class="anomaly-btn abtn-pressure" onclick="injectAnomaly('pressure_burst')">🔴 Pressure Burst</button>
+            <button class="anomaly-btn abtn-temp"     onclick="injectAnomaly('sensor_drift')" >🟡 Sensor Drift</button>
+            <button class="anomaly-btn abtn-ph"       onclick="injectAnomaly('ph_corruption')">🟣 pH Corruption</button>
+            <button class="anomaly-btn abtn-flow"     onclick="injectAnomaly('flow_drop')"    >🔵 Flow Drop</button>
+            <button class="anomaly-btn abtn-pressure" onclick="injectAnomaly('all')"          >⚡ Full Attack</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid4">
+        <div class="stat-mini">
+          <div class="stat-mini-val" id="sim-total" style="color:var(--blue)">0</div>
+          <div class="stat-mini-label">Total Readings</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-mini-val" id="sim-anomalies" style="color:var(--red)">0</div>
+          <div class="stat-mini-label">Anomalies</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-mini-val" id="sim-rate" style="color:var(--green)">0%</div>
+          <div class="stat-mini-label">Anomaly Rate</div>
+        </div>
+        <div class="stat-mini">
+          <div class="stat-mini-val" id="sim-uptime" style="color:var(--amber)">0s</div>
+          <div class="stat-mini-label">Uptime</div>
+        </div>
+      </div>
+
+      <div class="chart-wrap mt2">
+        <div class="card-title">📡 SIMULATOR OUTPUT STREAM</div>
+        <canvas id="simChart"></canvas>
+      </div>
+    </div>
+
+
+    <!-- =============== PAGE: DETECTION ENGINE =============== -->
+    <div class="page" id="page-detector">
+      <div class="page-title">Anomaly Detection Engine</div>
+      <div class="page-sub">JavaScript port of local_anomaly_detector.py — Isolation Forest scoring with Z-score multivariate bounds</div>
+
+      <div class="grid2 mb2">
+        <div class="card">
+          <div class="card-title">🔬 MODEL PARAMETERS</div>
+          <div class="model-stat-row"><span class="model-stat-key">Algorithm</span><span class="model-stat-val">Isolation Forest</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Contamination</span><span class="model-stat-val">0.05 (5%)</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Training samples</span><span class="model-stat-val">200</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Features</span><span class="model-stat-val">4 (P, F, T, pH)</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Anomalies caught</span><span class="model-stat-val" id="det-caught">0</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Last reading ID</span><span class="model-stat-val" id="det-last-id">—</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Processed total</span><span class="model-stat-val" id="det-processed">0</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Precision (sim)</span><span class="model-stat-val" id="det-precision">—</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📊 FEATURE ANOMALY CONTRIBUTION</div>
+          <div id="feature-bars"></div>
+        </div>
+      </div>
+
+      <div class="card mb2">
+        <div class="card-title">📄 DETECTION LOGIC — local_anomaly_detector.py (JS Port)</div>
+        <div class="code-block">
+<span class="cmt">// === Isolation Forest approximation in JavaScript ===</span>
+<span class="cmt">// Mirrors: local_anomaly_detector.py::train_initial_model()</span>
+
+<span class="kw">const</span> <span class="cls">NORMAL_RANGES</span> = {
+  pressure:    { min: <span class="num">45</span>, max: <span class="num">55</span>, mean: <span class="num">50</span>, std: <span class="num">2.5</span> },
+  flow_rate:   { min: <span class="num">95</span>, max: <span class="num">105</span>, mean: <span class="num">100</span>, std: <span class="num">2.5</span> },
+  temperature: { min: <span class="num">24</span>, max: <span class="num">26</span>, mean: <span class="num">25</span>, std: <span class="num">0.5</span> },
+  ph_level:    { min: <span class="num">6.8</span>, max: <span class="num">7.2</span>, mean: <span class="num">7.0</span>, std: <span class="num">0.1</span> }
+};
+
+<span class="kw">function</span> <span class="fn">detectAnomaly</span>(sensors) {
+  <span class="kw">const</span> zScores = <span class="cls">Object</span>.keys(<span class="cls">NORMAL_RANGES</span>).<span class="fn">map</span>(k => {
+    <span class="kw">const</span> { mean, std } = <span class="cls">NORMAL_RANGES</span>[k];
+    <span class="kw">return</span> <span class="cls">Math</span>.<span class="fn">abs</span>((sensors[k] - mean) / std);
+  });
+  <span class="kw">const</span> maxZ = <span class="cls">Math</span>.<span class="fn">max</span>(...zScores);
+  <span class="kw">const</span> avgZ = zScores.<span class="fn">reduce</span>((a,b) => a+b, <span class="num">0</span>) / zScores.length;
+  <span class="cmt">// Anomaly if max z-score > 3σ or combined score > 2σ avg</span>
+  <span class="kw">return</span> { is_anomaly: maxZ > <span class="num">3.0</span> || avgZ > <span class="num">2.0</span>, score: avgZ };
+}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📄 SPARK STREAMING DETECTOR — spark_anomaly_detector.py</div>
+        <div class="code-block">
+<span class="cmt"># Reads from Kafka topic 'iot_sensor_data'</span>
+<span class="kw">from</span> pyspark.sql <span class="kw">import</span> SparkSession
+<span class="kw">from</span> pyspark.sql.functions <span class="kw">import</span> from_json, col, udf
+
+<span class="kw">def</span> <span class="fn">create_spark_session</span>():
+    <span class="kw">return</span> SparkSession.builder \
+        .<span class="fn">appName</span>(<span class="str">"IoTAnomalyDetector"</span>) \
+        .<span class="fn">config</span>(<span class="str">"spark.jars.packages"</span>,
+               <span class="str">"org.apache.spark:spark-sql-kafka-0-10_2.12:3.3.0"</span>) \
+        .<span class="fn">getOrCreate</span>()
+
+<span class="kw">@udf</span>(returnType=<span class="cls">IntegerType</span>())
+<span class="kw">def</span> <span class="fn">detect_anomaly</span>(pressure, flow, temp, ph):
+    prediction = model.<span class="fn">predict</span>([[pressure, flow, temp, ph]])
+    <span class="kw">return</span> <span class="num">1</span> <span class="kw">if</span> prediction[<span class="num">0</span>] == <span class="num">-1</span> <span class="kw">else</span> <span class="num">0</span>
+
+enriched_df = parsed_df.<span class="fn">withColumn</span>(<span class="str">"is_anomaly"</span>, <span class="fn">detect_anomaly</span>(
+    col(<span class="str">"sensors.pressure"</span>), col(<span class="str">"sensors.flow_rate"</span>),
+    col(<span class="str">"sensors.temperature"</span>), col(<span class="str">"sensors.ph_level"</span>)
+))
+        </div>
+      </div>
+    </div>
+
+
+    <!-- =============== PAGE: HISTORY =============== -->
+    <div class="page" id="page-history">
+      <div class="page-title">Full Event History</div>
+      <div class="page-sub">All readings since session start — mirrors history_log.jsonl</div>
+
+      <div class="grid3 mb2">
+        <div class="stat-mini"><div class="stat-mini-val" id="h-total"    style="color:var(--blue)">0</div><div class="stat-mini-label">Total Events</div></div>
+        <div class="stat-mini"><div class="stat-mini-val" id="h-anomalies" style="color:var(--red)">0</div><div class="stat-mini-label">Anomalies</div></div>
+        <div class="stat-mini"><div class="stat-mini-val" id="h-normal"   style="color:var(--green)">0</div><div class="stat-mini-label">Normal</div></div>
+      </div>
+
+      <div class="chart-wrap mb2">
+        <div class="card-title">📊 ANOMALY DISTRIBUTION</div>
+        <canvas id="histChart" style="max-height:220px"></canvas>
+      </div>
+
+      <div class="log-wrap">
+        <div class="log-header">
+          <div class="card-title" style="margin:0">📋 ALL EVENTS</div>
+          <button class="btn btn-ghost" style="padding:.3rem .9rem;font-size:.75rem" onclick="clearHistory()">🗑 Clear</button>
+        </div>
+        <div class="log-body" id="history-table" style="max-height:400px">
+          <div class="log-row" style="color:var(--txt3)"><span>No history yet…</span></div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- =============== PAGE: ARCHITECTURE =============== -->
+    <div class="page" id="page-architecture">
+      <div class="page-title">System Architecture</div>
+      <div class="page-sub">End-to-end streaming data pipeline for IoT anomaly detection</div>
+
+      <div class="card mb2">
+        <div class="card-title">🏗️ DATA FLOW DIAGRAM</div>
+        <div class="arch-diagram">
+          <div class="arch-node">
+            <div class="arch-icon">🏭</div>
+            <div class="arch-label">IoT Station</div>
+            <div class="arch-sub">iot_simulator.py</div>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node" style="border-color:rgba(0,210,255,.3)">
+            <div class="arch-icon">📨</div>
+            <div class="arch-label">Kafka</div>
+            <div class="arch-sub">iot_sensor_data topic</div>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node" style="border-color:rgba(157,80,187,.3)">
+            <div class="arch-icon">⚡</div>
+            <div class="arch-label">Spark Streaming</div>
+            <div class="arch-sub">spark_anomaly_detector.py</div>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node" style="border-color:rgba(16,185,129,.3)">
+            <div class="arch-icon">🧠</div>
+            <div class="arch-label">IsolationForest</div>
+            <div class="arch-sub">model.pkl (sklearn)</div>
+          </div>
+          <div class="arch-arrow">→</div>
+          <div class="arch-node" style="border-color:rgba(245,158,11,.3)">
+            <div class="arch-icon">📊</div>
+            <div class="arch-label">Dashboard</div>
+            <div class="arch-sub">enriched_stream.json</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid3 mb2">
+        <div class="card" style="border-color:rgba(0,210,255,.3)">
+          <div class="card-title" style="color:var(--blue)">📡 DATA INGESTION</div>
+          <ul style="font-size:.8rem;color:var(--txt2);line-height:2;padding-left:1rem">
+            <li>IoT Sensors simulate SCADA pipeline</li>
+            <li>Readings every 1s (configurable)</li>
+            <li>Dual output: Kafka + local file</li>
+            <li>Station ID tracking (STATION_001)</li>
+            <li>Anomaly label for ground truth eval</li>
+          </ul>
+        </div>
+        <div class="card" style="border-color:rgba(157,80,187,.3)">
+          <div class="card-title" style="color:var(--purple)">🔄 STREAM PROCESSING</div>
+          <ul style="font-size:.8rem;color:var(--txt2);line-height:2;padding-left:1rem">
+            <li>Apache Spark Structured Streaming</li>
+            <li>JSON schema parsing via from_json()</li>
+            <li>UDF-based ML inference per row</li>
+            <li>Append-mode output to console/sink</li>
+            <li>Kafka connector JAR (Spark 3.3.0)</li>
+          </ul>
+        </div>
+        <div class="card" style="border-color:rgba(16,185,129,.3)">
+          <div class="card-title" style="color:var(--green)">🧠 ML DETECTION</div>
+          <ul style="font-size:.8rem;color:var(--txt2);line-height:2;padding-left:1rem">
+            <li>Unsupervised Isolation Forest</li>
+            <li>Contamination rate: 5%</li>
+            <li>4 features: P, F, T, pH</li>
+            <li>Retrain on 200 normal samples</li>
+            <li>Real-time scoring + enrichment</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🔀 STANDALONE VS KAFKA MODE</div>
+        <div class="grid2">
+          <div>
+            <div style="font-size:.8rem;font-weight:600;color:var(--blue);margin-bottom:.5rem">✅ Standalone Mode (current)</div>
+            <ul style="font-size:.78rem;color:var(--txt2);line-height:1.9;padding-left:1rem">
+              <li>iot_simulator.py → data_stream.json</li>
+              <li>local_anomaly_detector.py reads file</li>
+              <li>Writes to enriched_stream.json</li>
+              <li>React dashboard polls every 500ms</li>
+              <li>No Kafka/Docker required</li>
+            </ul>
+          </div>
+          <div>
+            <div style="font-size:.8rem;font-weight:600;color:var(--purple);margin-bottom:.5rem">🚀 Production Mode (Docker)</div>
+            <ul style="font-size:.78rem;color:var(--txt2);line-height:1.9;padding-left:1rem">
+              <li>USE_KAFKA=1 env var activates producer</li>
+              <li>Kafka broker at localhost:9092</li>
+              <li>Zookeeper for broker coordination</li>
+              <li>kafka-ui at localhost:8080</li>
+              <li>Spark consumes from iot_sensor_data</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- =============== PAGE: DOCKER =============== -->
+    <div class="page" id="page-docker">
+      <div class="page-title">Docker & Kafka Configuration</div>
+      <div class="page-sub">docker-compose.yml — Full Confluent Platform stack for production deployment</div>
+
+      <div class="grid2 mb2">
+        <div class="card">
+          <div class="card-title">🐳 SERVICE STATUS</div>
+          <div class="model-stat-row"><span class="model-stat-key">Zookeeper</span><span class="badge badge-normal">Port 2181</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Kafka Broker</span><span class="badge badge-normal">Port 9092</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Kafka UI</span><span class="badge badge-normal">Port 8080</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Image: Zookeeper</span><span class="model-stat-val" style="font-size:.72rem">confluentinc/cp-zookeeper:7.3.0</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Image: Kafka</span><span class="model-stat-val" style="font-size:.72rem">confluentinc/cp-kafka:7.3.0</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Image: UI</span><span class="model-stat-val" style="font-size:.72rem">provectuslabs/kafka-ui:latest</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">⚡ QUICK COMMANDS</div>
+          <div class="code-block" style="font-size:.72rem;padding:.9rem">
+<span class="cmt"># Bring up the full stack</span>
+docker-compose up -d
+
+<span class="cmt"># View Kafka UI dashboard</span>
+open http://localhost:8080
+
+<span class="cmt"># Run simulator with Kafka enabled</span>
+<span class="cls">USE_KAFKA</span>=1 python iot_simulator.py
+
+<span class="cmt"># Run Spark detector</span>
+python spark_anomaly_detector.py
+
+<span class="cmt"># View Kafka topic messages</span>
+docker exec -it kafka kafka-console-consumer \
+  --bootstrap-server localhost:9092 \
+  --topic iot_sensor_data --from-beginning
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📄 docker-compose.yml</div>
+        <div class="docker-yaml">
+<span class="dk">version</span>: <span class="dv">'3'</span>
+<span class="dk">services</span>:
+  <span class="dk">zookeeper</span>:
+    image: <span class="dv">confluentinc/cp-zookeeper:7.3.0</span>
+    container_name: <span class="dv">zookeeper</span>
+    environment:
+      <span class="dk">ZOOKEEPER_CLIENT_PORT</span>: <span class="dv">2181</span>
+      <span class="dk">ZOOKEEPER_TICK_TIME</span>: <span class="dv">2000</span>
+
+  <span class="dk">kafka</span>:
+    image: <span class="dv">confluentinc/cp-kafka:7.3.0</span>
+    container_name: <span class="dv">kafka</span>
+    depends_on:
+      - <span class="dv">zookeeper</span>
+    ports:
+      - <span class="dv">"9092:9092"</span>
+    environment:
+      <span class="dk">KAFKA_BROKER_ID</span>: <span class="dv">1</span>
+      <span class="dk">KAFKA_ZOOKEEPER_CONNECT</span>: <span class="dv">zookeeper:2181</span>
+      <span class="dk">KAFKA_ADVERTISED_LISTENERS</span>: <span class="dv">PLAINTEXT://localhost:9092</span>
+      <span class="dk">KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR</span>: <span class="dv">1</span>
+
+  <span class="dk">kafka-ui</span>:
+    image: <span class="dv">provectuslabs/kafka-ui:latest</span>
+    container_name: <span class="dv">kafka-ui</span>
+    ports:
+      - <span class="dv">"8080:8080"</span>
+    environment:
+      <span class="dk">KAFKA_CLUSTERS_0_NAME</span>: <span class="dv">local</span>
+      <span class="dk">KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS</span>: <span class="dv">kafka:9092</span>
+      <span class="dk">KAFKA_CLUSTERS_0_ZOOKEEPER</span>: <span class="dv">zookeeper:2181</span>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- =============== PAGE: SETTINGS =============== -->
+    <div class="page" id="page-settings">
+      <div class="page-title">Platform Settings</div>
+      <div class="page-sub">Configure dashboard behavior, alerts, and display preferences</div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">🔔 ALERTS & NOTIFICATIONS</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Sound Alerts</div>
+              <div class="setting-desc">Play audio on anomaly detection</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-sound" onchange="settings.sound=this.checked" />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Flash on Anomaly</div>
+              <div class="setting-desc">Red flash overlay when anomaly detected</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-flash" checked onchange="settings.flash=this.checked" />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Auto-navigate on Alert</div>
+              <div class="setting-desc">Switch to Dashboard when anomaly fires</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-nav" onchange="settings.autonav=this.checked" />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">📊 DISPLAY PREFERENCES</div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Show Anomaly Overlay</div>
+              <div class="setting-desc">Red borders on anomalous metric cards</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-overlay" checked onchange="settings.overlay=this.checked" />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">Chart Animations</div>
+              <div class="setting-desc">Smooth chart rendering (disable for perf)</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="tog-anim" checked />
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <div class="setting-title">History limit</div>
+              <div class="setting-desc">Max readings stored in memory</div>
+            </div>
+            <select id="sel-history" style="background:var(--bg2);border:1px solid var(--border);color:var(--txt1);border-radius:.4rem;padding:.35rem .6rem;font-size:.8rem">
+              <option value="100">100</option>
+              <option value="500" selected>500</option>
+              <option value="1000">1000</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">🎨 ACCENT COLOR</div>
+          <div class="setting-row" style="border:none;padding:0">
+            <div class="setting-info"><div class="setting-title">Theme Accent</div></div>
+            <div class="theme-pills">
+              <div class="theme-pill selected" style="background:linear-gradient(135deg,#00d2ff,#9d50bb)" onclick="setAccent('#00d2ff','#9d50bb',this)"></div>
+              <div class="theme-pill" style="background:linear-gradient(135deg,#10b981,#059669)" onclick="setAccent('#10b981','#059669',this)"></div>
+              <div class="theme-pill" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="setAccent('#f59e0b','#ef4444',this)"></div>
+              <div class="theme-pill" style="background:linear-gradient(135deg,#8b5cf6,#ec4899)" onclick="setAccent('#8b5cf6','#ec4899',this)"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">ℹ️ SYSTEM INFO</div>
+          <div class="model-stat-row"><span class="model-stat-key">Version</span><span class="model-stat-val">1.0.0</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Mode</span><span class="model-stat-val">Standalone</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Port</span><span class="model-stat-val">—</span></div>
+          <div class="model-stat-row"><span class="model-stat-key">Built with</span><span class="model-stat-val">Vanilla JS + Chart.js</span></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================== STATUS BAR ================== -->
+  <div class="status-bar">
+    <div class="status-item"><div class="status-dot" id="sb-sim-dot" style="background:var(--txt3)"></div> SIM: <span id="sb-sim">OFFLINE</span></div>
+    <div class="status-item"><div class="status-dot" id="sb-det-dot" style="background:var(--txt3)"></div> DETECTOR: <span id="sb-det">IDLE</span></div>
+    <div class="status-item">READINGS: <span id="sb-count">0</span></div>
+    <div class="status-item">ANOMALIES: <span id="sb-anom">0</span></div>
+    <div class="status-item" style="margin-left:auto">⏱ <span id="sb-time">—</span></div>
+  </div>
+</div>
+
+<!-- ================== FLASH OVERLAY ================== -->
+<div id="flash-overlay" style="
+  position:fixed;inset:0;pointer-events:none;z-index:999;
+  background:rgba(255,75,43,.13);opacity:0;transition:opacity .3s;
+"></div>
+
+<!-- ====================== JAVASCRIPT ====================== -->
+<script>
+/* ================================================================
+   STATE
+================================================================ */
+const state = {
+  running: false,
+  timer: null,
+  uptimeTimer: null,
+  readings: [],       // last N readings
+  history: [],        // ALL readings
+  totalReadings: 0,
+  totalAnomalies: 0,
+  uptimeSec: 0,
+  lastReading: null,
+  nextAnomaly: null,  // forced injection
+};
+
+const settings = {
+  sound: false,
+  flash: true,
+  autonav: false,
+  overlay: true,
+};
+
+/* ================================================================
+   ISOLATION FOREST APPROXIMATION (mirrors local_anomaly_detector.py)
+================================================================ */
+const NORMAL = {
+  pressure:    { mean: 50,  std: 2.5  },
+  flow_rate:   { mean: 100, std: 2.5  },
+  temperature: { mean: 25,  std: 0.5  },
+  ph_level:    { mean: 7.0, std: 0.1  },
+};
+
+function detectAnomaly(sensors) {
+  const keys = ['pressure', 'flow_rate', 'temperature', 'ph_level'];
+  const zScores = keys.map(k => {
+    const { mean, std } = NORMAL[k];
+    return Math.abs((sensors[k] - mean) / std);
+  });
+  const maxZ = Math.max(...zScores);
+  const avgZ = zScores.reduce((a, b) => a + b, 0) / zScores.length;
+  const isAnomaly = maxZ > 3.0 || avgZ > 2.0;
+  return { is_anomaly: isAnomaly ? 1 : 0, zScores, avgZ, maxZ };
+}
+
+/* ================================================================
+   IOT SIMULATOR (mirrors iot_simulator.py)
+================================================================ */
+const simState = {
+  pressure: 50.0,
+  flow_rate: 100.0,
+  temperature: 25.0,
+  ph_level: 7.0,
+};
+
+function randBetween(a, b) { return a + Math.random() * (b - a); }
+
+function generateReading(anomalyType = null) {
+  const noise = parseFloat(document.getElementById('sl-noise').value) * 0.1;
+  simState.pressure    += randBetween(-0.5 * noise, 0.5 * noise);
+  simState.flow_rate   += randBetween(-1.0 * noise, 1.0 * noise);
+  simState.temperature += randBetween(-0.1 * noise, 0.1 * noise);
+  simState.ph_level    += randBetween(-0.05 * noise, 0.05 * noise);
+
+  switch (anomalyType) {
+    case 'pressure_burst': simState.pressure    += randBetween(20, 40); break;
+    case 'sensor_drift':   simState.temperature += randBetween(2, 5); break;
+    case 'ph_corruption':  simState.ph_level     = Math.random() < 0.5 ? 0.5 : 13.5; break;
+    case 'flow_drop':      simState.flow_rate   -= randBetween(50, 90); break;
+    case 'all':
+      simState.pressure    += randBetween(20, 40);
+      simState.temperature += randBetween(3, 6);
+      simState.ph_level     = 0.5;
+      simState.flow_rate   -= randBetween(50, 80);
+      break;
+  }
+
+  simState.pressure  = Math.max(0, simState.pressure);
+  simState.flow_rate = Math.max(0, simState.flow_rate);
+  simState.ph_level  = Math.min(14, Math.max(0, simState.ph_level));
+
+  const sensors = { ...simState };
+  const detection = detectAnomaly(sensors);
+  const id = 'rx-' + Math.random().toString(36).slice(2, 10);
+
+  return {
+    reading_id: id,
+    device_id: 'STATION_001',
+    timestamp: new Date().toISOString(),
+    sensors,
+    anomaly_label: anomalyType ? 1 : 0,
+    is_anomaly: detection.is_anomaly,
+    zScores: detection.zScores,
+    avgZ: detection.avgZ,
+    maxZ: detection.maxZ,
+  };
+}
+
+/* ================================================================
+   CHARTS
+================================================================ */
+const CHART_MAX = 40;
+let mainChart, simChart, histChart;
+
+function initCharts() {
+  const commonGrid = { color: 'rgba(255,255,255,0.04)', drawBorder: false };
+  const commonTick = { color: '#475569', font: { size: 10 } };
+
+  const mainCtx = document.getElementById('mainChart').getContext('2d');
+  mainChart = new Chart(mainCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Pressure (PSI)', data: [], borderColor: '#00d2ff', backgroundColor: 'rgba(0,210,255,0.07)', tension: 0.3, pointRadius: 0, fill: true },
+        { label: 'Flow Rate (L/min)', data: [], borderColor: '#9d50bb', backgroundColor: 'rgba(157,80,187,0.07)', tension: 0.3, pointRadius: 0, fill: true },
+        { label: 'Temperature (°C)', data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.05)', tension: 0.3, pointRadius: 0, fill: false },
+        { label: 'pH Level', data: [], borderColor: '#10b981', backgroundColor: 'transparent', tension: 0.3, pointRadius: 0, fill: false },
+      ]
+    },
+    options: {
+      responsive: true, animation: { duration: 0 },
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+      scales: {
+        x: { grid: commonGrid, ticks: commonTick },
+        y: { grid: commonGrid, ticks: commonTick },
+      }
+    }
+  });
+
+  const simCtx = document.getElementById('simChart').getContext('2d');
+  simChart = new Chart(simCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'Pressure', data: [], borderColor: '#00d2ff', tension: 0.3, pointRadius: 0 },
+        { label: 'Anomaly Score', data: [], borderColor: '#ff4b2b', tension: 0.3, pointRadius: 0, borderDash: [4,4] },
+      ]
+    },
+    options: {
+      responsive: true, animation: { duration: 0 },
+      plugins: { legend: { labels: { color: '#94a3b8', font: { size: 11 } } } },
+      scales: {
+        x: { grid: commonGrid, ticks: commonTick },
+        y: { grid: commonGrid, ticks: commonTick },
+      }
+    }
+  });
+
+  const histCtx = document.getElementById('histChart').getContext('2d');
+  histChart = new Chart(histCtx, {
+    type: 'bar',
+    data: {
+      labels: ['Normal', 'Anomaly'],
+      datasets: [{ data: [0, 0], backgroundColor: ['rgba(0,210,255,0.4)', 'rgba(255,75,43,0.5)'], borderColor: ['#00d2ff', '#ff4b2b'], borderWidth: 1 }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: { x: { grid: commonGrid, ticks: commonTick }, y: { grid: commonGrid, ticks: commonTick } }
+    }
+  });
+}
+
+function pushToChart(reading) {
+  const label = new Date(reading.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const d = mainChart.data;
+  d.labels.push(label);
+  d.datasets[0].data.push(reading.sensors.pressure.toFixed(2));
+  d.datasets[1].data.push(reading.sensors.flow_rate.toFixed(2));
+  d.datasets[2].data.push(reading.sensors.temperature.toFixed(2));
+  d.datasets[3].data.push(reading.sensors.ph_level.toFixed(2));
+  if (d.labels.length > CHART_MAX) {
+    d.labels.shift();
+    d.datasets.forEach(ds => ds.data.shift());
+  }
+  mainChart.update('none');
+
+  const sd = simChart.data;
+  sd.labels.push(label);
+  sd.datasets[0].data.push(reading.sensors.pressure.toFixed(2));
+  sd.datasets[1].data.push((reading.avgZ * 10).toFixed(2));
+  if (sd.labels.length > CHART_MAX) {
+    sd.labels.shift();
+    sd.datasets.forEach(ds => ds.data.shift());
+  }
+  simChart.update('none');
+}
+
+function updateHistChart() {
+  const normal = state.totalReadings - state.totalAnomalies;
+  histChart.data.datasets[0].data = [normal, state.totalAnomalies];
+  histChart.update();
+}
+
+/* ================================================================
+   UI UPDATES
+================================================================ */
+function updateDashboard(reading) {
+  const s = reading.sensors;
+  const isAnom = reading.is_anomaly === 1;
+
+  // Metric values
+  const set = (id, val, unit, isA) => {
+    document.getElementById(id).textContent = parseFloat(val).toFixed(2);
+  };
+  set('mv-pressure', s.pressure);
+  set('mv-flow',     s.flow_rate);
+  set('mv-temp',     s.temperature);
+  set('mv-ph',       s.ph_level);
+
+  // Color metric values on anomaly
+  document.getElementById('mv-pressure').style.color = (isAnom && s.pressure > 60)    ? 'var(--red)' : 'var(--blue)';
+  document.getElementById('mv-flow').style.color     = (isAnom && s.flow_rate < 50)    ? 'var(--red)' : 'var(--purple)';
+  document.getElementById('mv-temp').style.color     = (isAnom && s.temperature > 30)  ? 'var(--red)' : 'var(--amber)';
+  document.getElementById('mv-ph').style.color       = (isAnom && (s.ph_level < 6 || s.ph_level > 8)) ? 'var(--red)' : 'var(--green)';
+
+  // Progress bars
+  document.getElementById('mb-pressure').style.width = Math.min(100, (s.pressure / 120) * 100) + '%';
+  document.getElementById('mb-flow').style.width     = Math.min(100, (s.flow_rate / 200) * 100) + '%';
+  document.getElementById('mb-temp').style.width     = Math.min(100, (s.temperature / 50) * 100) + '%';
+  document.getElementById('mb-ph').style.width       = Math.min(100, (s.ph_level / 14) * 100) + '%';
+
+  // Anomaly card borders
+  if (settings.overlay) {
+    ['mc-pressure', 'mc-flow', 'mc-temp', 'mc-ph'].forEach(id => {
+      document.getElementById(id).classList.remove('anomaly');
+    });
+    if (isAnom) {
+      if (s.pressure > 60)                             document.getElementById('mc-pressure').classList.add('anomaly');
+      if (s.flow_rate < 50)                            document.getElementById('mc-flow').classList.add('anomaly');
+      if (s.temperature > 30)                          document.getElementById('mc-temp').classList.add('anomaly');
+      if (s.ph_level < 6 || s.ph_level > 8)           document.getElementById('mc-ph').classList.add('anomaly');
+    }
+  }
+
+  // Alert banner
+  const alertEl = document.getElementById('anomaly-alert');
+  if (isAnom) {
+    alertEl.style.display = 'flex';
+    document.getElementById('alert-body-txt').textContent =
+      `Unusual patterns at ${new Date(reading.timestamp).toLocaleTimeString()} — Z-score: ${reading.maxZ.toFixed(2)}σ. Station: ${reading.device_id}.`;
+    if (settings.flash) flashScreen();
+    if (settings.autonav) navigate('dashboard', document.querySelector('[data-page="dashboard"]'));
+  } else {
+    alertEl.style.display = 'none';
+  }
+
+  // Sub-line
+  document.getElementById('dash-sub').textContent =
+    `Station: ${reading.device_id} | Reading: ${reading.reading_id} | ${new Date(reading.timestamp).toLocaleTimeString()}`;
+}
+
+function addLogRow(reading) {
+  const label = new Date(reading.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const isA = reading.is_anomaly === 1;
+  const row = `
+    <div class="log-row ${isA ? 'anomaly-row' : ''}">
+      <span style="color:var(--txt3)">${label}</span>
+      <span class="badge ${isA ? 'badge-anomaly' : 'badge-normal'}">${isA ? '⚠ ANOMALY' : '✓ NORMAL'}</span>
+      <span style="color:var(--txt3)">${reading.reading_id.slice(0, 8)}…</span>
+      <span style="font-weight:600">${reading.sensors.pressure.toFixed(1)} PSI</span>
+      <span style="color:var(--txt2)">Z: ${reading.avgZ.toFixed(2)}σ · ${reading.sensors.temperature.toFixed(1)}°C · pH ${reading.sensors.ph_level.toFixed(2)}</span>
+    </div>`;
+  const logTable = document.getElementById('log-table');
+  if (logTable.children[0] && logTable.children[0].textContent.includes('No events')) {
+    logTable.innerHTML = '';
+  }
+  logTable.insertAdjacentHTML('afterbegin', row);
+  // Keep log trim
+  while (logTable.children.length > 50) logTable.removeChild(logTable.lastChild);
+}
+
+function addHistoryRow(reading) {
+  const label = new Date(reading.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+  const isA = reading.is_anomaly === 1;
+  const row = `
+    <div class="log-row ${isA ? 'anomaly-row' : ''}">
+      <span style="color:var(--txt3)">${label}</span>
+      <span class="badge ${isA ? 'badge-anomaly' : 'badge-normal'}">${isA ? '⚠ ANOMALY' : '✓ NORMAL'}</span>
+      <span style="color:var(--txt3)">${reading.reading_id.slice(0, 8)}…</span>
+      <span style="font-weight:600">${reading.sensors.pressure.toFixed(1)} PSI</span>
+      <span style="color:var(--txt2)">pH ${reading.sensors.ph_level.toFixed(2)} · ${reading.sensors.temperature.toFixed(1)}°C</span>
+    </div>`;
+  const ht = document.getElementById('history-table');
+  if (ht.children[0] && ht.children[0].textContent.includes('No history')) ht.innerHTML = '';
+  ht.insertAdjacentHTML('afterbegin', row);
+
+  // Update history stats
+  document.getElementById('h-total').textContent = state.totalReadings;
+  document.getElementById('h-anomalies').textContent = state.totalAnomalies;
+  document.getElementById('h-normal').textContent = state.totalReadings - state.totalAnomalies;
+  updateHistChart();
+}
+
+function updateStatusBar(reading) {
+  document.getElementById('sb-sim').textContent = state.running ? 'RUNNING' : 'OFFLINE';
+  document.getElementById('sb-sim-dot').className = 'status-dot ' + (state.running ? 's-green' : 's-gray');
+  document.getElementById('sb-det').textContent = 'ACTIVE';
+  document.getElementById('sb-det-dot').className = 'status-dot s-green';
+  document.getElementById('sb-count').textContent = state.totalReadings;
+  document.getElementById('sb-anom').textContent = state.totalAnomalies;
+  document.getElementById('sb-time').textContent = new Date().toLocaleTimeString();
+}
+
+function updateSimStats() {
+  document.getElementById('sim-total').textContent = state.totalReadings;
+  document.getElementById('sim-anomalies').textContent = state.totalAnomalies;
+  const rate = state.totalReadings > 0 ? ((state.totalAnomalies / state.totalReadings) * 100).toFixed(1) + '%' : '0%';
+  document.getElementById('sim-rate').textContent = rate;
+  document.getElementById('sim-uptime').textContent = state.uptimeSec + 's';
+}
+
+function updateDetectorPage(reading) {
+  document.getElementById('det-caught').textContent = state.totalAnomalies;
+  document.getElementById('det-last-id').textContent = reading.reading_id.slice(0, 12) + '…';
+  document.getElementById('det-processed').textContent = state.totalReadings;
+  const precision = state.totalReadings > 0 ? (100 - (state.totalAnomalies / state.totalReadings) * 100).toFixed(1) + '% normal' : '—';
+  document.getElementById('det-precision').textContent = precision;
+
+  // Feature bars
+  const keys = ['pressure', 'flow_rate', 'temperature', 'ph_level'];
+  const labels = ['Pressure', 'Flow Rate', 'Temperature', 'pH Level'];
+  const colors = ['var(--blue)', 'var(--purple)', 'var(--amber)', 'var(--green)'];
+  const fb = document.getElementById('feature-bars');
+  fb.innerHTML = keys.map((k, i) => {
+    const z = reading.zScores[i];
+    const pct = Math.min(100, (z / 5) * 100);
+    return `<div style="display:flex;align-items:center;gap:.75rem;margin-bottom:.85rem">
+      <div style="font-size:.8rem;color:var(--txt2);width:110px;flex-shrink:0">${labels[i]}</div>
+      <div style="flex:1;height:8px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden">
+        <div style="height:100%;border-radius:99px;background:${colors[i]};width:${pct}%;transition:width .6s"></div>
+      </div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:.75rem;width:55px;text-align:right;color:var(--txt1)">${z.toFixed(2)}σ</div>
+    </div>`;
+  }).join('');
+}
+
+function updateLiveBadge() {
+  const badge = document.getElementById('live-badge');
+  const txt   = document.getElementById('live-badge-txt');
+  if (state.running) {
+    badge.style.background = 'rgba(16,185,129,.15)';
+    badge.style.color = 'var(--green)';
+    badge.style.borderColor = 'rgba(16,185,129,.3)';
+    txt.textContent = 'LIVE';
+  } else {
+    badge.style.background = 'rgba(255,255,255,.05)';
+    badge.style.color = 'var(--txt3)';
+    badge.style.borderColor = 'var(--border)';
+    txt.textContent = 'OFFLINE';
+  }
+}
+
+function flashScreen() {
+  const el = document.getElementById('flash-overlay');
+  el.style.opacity = '1';
+  setTimeout(() => { el.style.opacity = '0'; }, 300);
+}
+
+/* ================================================================
+   SIMULATION LOOP
+================================================================ */
+function tick() {
+  let anomalyType = null;
+  if (state.nextAnomaly) {
+    anomalyType = state.nextAnomaly;
+    state.nextAnomaly = null;
+  } else {
+    const rate = parseFloat(document.getElementById('sl-anomrate').value) / 100;
+    if (Math.random() < rate) {
+      anomalyType = ['pressure_burst', 'sensor_drift', 'ph_corruption', 'flow_drop'][Math.floor(Math.random() * 4)];
+    }
+  }
+
+  const reading = generateReading(anomalyType);
+  state.lastReading = reading;
+  state.totalReadings++;
+  if (reading.is_anomaly) state.totalAnomalies++;
+
+  // Trim history
+  const maxHist = parseInt(document.getElementById('sel-history').value);
+  state.history.push(reading);
+  if (state.history.length > maxHist) state.history.shift();
+
+  pushToChart(reading);
+  updateDashboard(reading);
+  addLogRow(reading);
+  addHistoryRow(reading);
+  updateStatusBar(reading);
+  updateSimStats();
+  updateDetectorPage(reading);
+}
+
+function startSim() {
+  if (state.running) return;
+  state.running = true;
+  const ms = parseInt(document.getElementById('sl-interval').value);
+  state.timer = setInterval(tick, ms);
+  state.uptimeTimer = setInterval(() => {
+    state.uptimeSec++;
+    document.getElementById('sim-uptime').textContent = state.uptimeSec + 's';
+  }, 1000);
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').disabled  = false;
+  updateLiveBadge();
+}
+
+function stopSim() {
+  state.running = false;
+  clearInterval(state.timer);
+  clearInterval(state.uptimeTimer);
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').disabled  = true;
+  document.getElementById('sb-sim').textContent = 'OFFLINE';
+  document.getElementById('sb-sim-dot').className = 'status-dot s-gray';
+  updateLiveBadge();
+}
+
+function resetSim() {
+  stopSim();
+  state.totalReadings = 0;
+  state.totalAnomalies = 0;
+  state.uptimeSec = 0;
+  state.history = [];
+  // reset sim state
+  simState.pressure = 50; simState.flow_rate = 100;
+  simState.temperature = 25; simState.ph_level = 7;
+  // reset charts
+  [mainChart, simChart].forEach(c => {
+    c.data.labels = [];
+    c.data.datasets.forEach(d => d.data = []);
+    c.update();
+  });
+  histChart.data.datasets[0].data = [0, 0];
+  histChart.update();
+  // reset log
+  document.getElementById('log-table').innerHTML = '<div class="log-row" style="color:var(--txt3)"><span>⏳ No events yet…</span></div>';
+  document.getElementById('history-table').innerHTML = '<div class="log-row" style="color:var(--txt3)"><span>No history yet…</span></div>';
+  document.getElementById('sb-count').textContent = '0';
+  document.getElementById('sb-anom').textContent  = '0';
+  updateSimStats();
+  ['mc-pressure','mc-flow','mc-temp','mc-ph'].forEach(id => document.getElementById(id).classList.remove('anomaly'));
+  document.getElementById('anomaly-alert').style.display = 'none';
+}
+
+function injectAnomaly(type) {
+  state.nextAnomaly = type;
+  if (!state.running) {
+    // Fire once immediately if paused
+    tick();
+  }
+}
+
+function clearHistory() {
+  state.history = [];
+  document.getElementById('history-table').innerHTML = '<div class="log-row" style="color:var(--txt3)"><span>No history yet…</span></div>';
+}
+
+/* ================================================================
+   NAVIGATION
+================================================================ */
+function navigate(pageId, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + pageId).classList.add('active');
+  if (el) el.classList.add('active');
+}
+
+/* ================================================================
+   SETTINGS
+================================================================ */
+function setAccent(c1, c2, el) {
+  document.querySelectorAll('.theme-pill').forEach(p => p.classList.remove('selected'));
+  el.classList.add('selected');
+  document.documentElement.style.setProperty('--blue', c1);
+  document.documentElement.style.setProperty('--accent-blue', c1);
+  document.querySelectorAll('.sidebar-logo h2, .page-title').forEach(t => {
+    t.style.backgroundImage = `linear-gradient(90deg, ${c1}, ${c2})`;
+  });
+}
+
+/* ================================================================
+   CLOCK IN STATUS BAR
+================================================================ */
+setInterval(() => {
+  document.getElementById('sb-time').textContent = new Date().toLocaleTimeString();
+}, 1000);
+
+/* ================================================================
+   INIT
+================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+  initCharts();
+  updateSimStats();
+  document.getElementById('sb-time').textContent = new Date().toLocaleTimeString();
+});
+</script>
+</body>
+</html>
